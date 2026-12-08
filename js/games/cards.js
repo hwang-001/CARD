@@ -1,0 +1,50 @@
+import { pick, range, shuffled } from '../core/math.js';
+import { objectCount, objectGraphic, objectName } from '../ui/graphics.js';
+import { button, canReveal, grid, verdict } from './shared.js';
+
+const themes = [
+  [18, 19, 20], [4, 10, 20], [0, 6, 12], [3, 9, 15],
+  [5, 11, 14], [1, 7, 8, 13, 16], [2, 17, 7],
+];
+
+export default {
+  id: 'cards', name: '메모리 카드', en: 'MEMORY CARDS', type: '공간 · 그림 기억', group: 'memory', color: '#f29dd1',
+  description: '뒤집힌 카드 속 같은 그림을 찾으세요.', weight: 1.22,
+  guide: '공개된 그림을 눈여겨본 뒤 두 장씩 뒤집어서 짝을 맞추세요. 짝이 달라도 바로 하트를 잃지 않아요. 제한 시간이나 시도 횟수가 끝나기 전에 모든 짝을 찾으세요.',
+  create(level, rng) {
+    const [columns, rows] = [[3, 2], [4, 3], [4, 4], [5, 4], [6, 6]][Math.min(4, Math.floor((level - 1) / 3))];
+    const pairs = columns * rows / 2;
+    // Rotate themed motifs while keeping every face unique in a deck.
+    const theme = pick(themes, rng);
+    const additional = shuffled(range(objectCount).filter((face) => !theme.includes(face)), rng);
+    const faces = [...shuffled(theme, rng), ...additional].slice(0, pairs);
+    return { columns, deck: shuffled([...faces, ...faces], rng), matched: [], open: [], moves: 0,
+      allowance: pairs * 3 + 1, memory: Math.max(1950, 4600 - level * 150), limit: 13000 + pairs * 3800 };
+  },
+  view(round, phase) {
+    const cells = round.deck.map((face, index) => {
+      const matched = round.matched.includes(index);
+      const shown = canReveal(phase) || matched || round.open.includes(index);
+      const front = objectGraphic(face);
+      const label = shown ? `${index + 1}번 카드, ${objectName(face)}${matched ? ', 짝 맞춤' : ''}` : `${index + 1}번 카드`;
+      return button(index, `<span class="card-rotor"><span class="card-back">✦</span><span class="card-front" aria-hidden="true">${front}</span></span>`, label, `flip-card ${shown ? 'flipped' : ''} ${matched ? 'matched' : ''}`);
+    });
+    return grid(round.columns, cells, 'cards-board') + `<p class="board-note">남은 시도 ${round.allowance - round.moves}회 · 맞춘 짝 ${round.matched.length / 2} / ${round.deck.length / 2}</p>`;
+  },
+  accuracy: (round) => round.moves ? round.matched.length / 2 / round.moves : 0,
+  act(round, action) {
+    const index = Number(action);
+    if (round.open.length === 2 || round.open.includes(index) || round.matched.includes(index)) return;
+    round.open.push(index);
+    if (round.open.length === 1) return { sound: 'card' };
+    round.moves++;
+    const [first, second] = round.open;
+    if (round.deck[first] === round.deck[second]) {
+      round.matched.push(first, second);
+      round.open = [];
+      if (round.matched.length === round.deck.length) return verdict(true, this.accuracy(round));
+    }
+    if (round.moves >= round.allowance) return verdict(false, this.accuracy(round));
+    return round.open.length ? { sound: 'card', clearAfter: 660 } : { sound: 'match' };
+  },
+};
