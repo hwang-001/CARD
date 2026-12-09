@@ -13,18 +13,18 @@ def inspect_page(page):
     page.wait_for_function("Array.from(document.images).every(img => img.complete && img.naturalWidth)")
 
 
-def install_rng(page, game, level, seed):
+def install_rng(page, game, level, seed, options=None):
     return page.evaluate(
-        """async ([id, level, seed]) => {
+        """async ([id, level, seed, options]) => {
           const module = await import(new URL('./js/games/index.js', location.href));
           const seeded = (state) => () => {
             state = (Math.imul(1664525, state) + 1013904223) >>> 0;
             return state / 2 ** 32;
           };
           Math.random = seeded(seed);
-          return module.games.find(game => game.id === id).create(level, seeded(seed));
+          return module.games.find(game => game.id === id).create(level, seeded(seed), options);
         }""",
-        [game, level, seed],
+        [game, level, seed, options or {}],
     )
 
 
@@ -82,10 +82,8 @@ def solve(page, game, data):
         cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx, "y": y + dy}]})
         cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
         cdp.detach()
-        player_cell = page.locator(".maze-player").evaluate(
-            "(img) => Array.from(img.parentElement.parentElement.children).indexOf(img.parentElement)"
-        )
-        assert player_cell == data["trail"][1]
+        player_cell = page.locator(".maze-actor").get_attribute("data-position")
+        assert int(player_cell) == data["trail"][1]
         page.keyboard.press(f"Arrow{moves[1].capitalize()}")
         for move in moves[2:]:
             action(page, move, touch=True)
@@ -204,8 +202,10 @@ def check_session_lifecycle(page):
     assert page.get_by_role("heading", name="한세고 두뇌 게임!").is_visible()
     page.reload(wait_until="networkidle")
     page.locator('#mobile a[href="#records"]').click()
+    page.get_by_role("heading", name="나의 기록", exact=True).wait_for()
     assert page.locator(".recent li").count() == 9
     page.locator('#mobile a[href="#stats"]').click()
+    page.locator(".trend").wait_for()
     assert page.locator(".trend").count() == 1
     page.locator('#mobile a[href="#settings"]').click()
     page.locator('[data-setting="reduced"]').check()
@@ -220,12 +220,78 @@ def check_session_lifecycle(page):
     print("tutorial, background pause, exhausted hearts, restart, navigation and persistence", flush=True)
 
 
+def check_v02(page):
+    page.goto(BASE + "#home", wait_until="networkidle")
+    page.evaluate(
+        """key => localStorage.setItem(key, JSON.stringify({
+          version: 1, settings: {sound: false, effects: 0.4},
+          tutorials: {color: true}, recent: [],
+          games: {color: {best: 980, level: 9, plays: 4, time: 18000, accuracy: 3.5, combo: 4,
+            history: [250, 420, 980], modes: {normal: {best: 980, level: 9}}}}
+        }))""",
+        KEY,
+    )
+    page.reload(wait_until="networkidle")
+    assert page.locator(".hero-build").text_content() == "v0.2"
+    page.locator(".hero-actor.actor-serang").tap()
+    assert page.locator('.brand img').get_attribute("src").endswith("school-crest.webp")
+    assert page.locator('[data-theme="color"] .mini-record').text_content().strip() == "980점 · Lv.9"
+
+    page.locator('[data-game="color"]').tap()
+    page.locator('[data-setting="colorMode"][value="pattern"] + span').tap()
+    data = install_rng(page, "color", 1, 1535, {"colorMode": "pattern"})
+    page.locator('[data-command="start"]').tap()
+    advance(page, "기억하세요!")
+    assert page.locator(".colors-board .portrait").count() == 4
+    page.locator('[data-command="help"]').tap()
+    assert page.locator(".pause-overlay p").is_visible()
+    page.locator('[data-command="restart"]').tap()
+    assert page.locator("#phase-label").text_content() == "준비하세요!"
+    data = install_rng(page, "color", 1, 1536, {"colorMode": "pattern"})
+    page.locator('[data-command="pause"]').tap()
+    page.locator('[data-command="restart"]').tap()
+    advance(page, "정답을 입력하세요!")
+    solve(page, "color", data)
+    assert page.locator("#phase-label").text_content() == "정답!"
+    page.locator('[data-command="pause"]').tap()
+    page.locator('[data-command="end"]').tap()
+    entries = page.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).games.color.modes")
+    assert entries["normal"]["best"] == 980 and entries["normal:pattern"]["best"] > 0
+    page.locator('.actions a[href="#games"]').click()
+
+    page.locator('[data-game="maze"]').tap()
+    page.locator('[data-setting="mazeActor"][value="murang"] + span').tap()
+    page.locator('[data-command="start"]').tap()
+    advance(page, "정답을 입력하세요!")
+    assert page.locator(".maze-actor").get_attribute("aria-label") == "무랑이"
+    assert page.locator(".maze-cell.goal img").get_attribute("src").endswith("school-crest.webp")
+    assert page.locator(".footprint").count() == 0
+    page.locator('.play-heading a[href="#home"]').click()
+
+    page.locator('[data-game="grid"]').tap()
+    page.locator('[data-setting="gridMode"][value="mix"] + span').tap()
+    page.locator('[data-difficulty="hard"]').tap()
+    data = install_rng(page, "grid", 4, 1000, {"gridMode": "mix"})
+    assert data["casts"]
+    page.locator('[data-command="start"]').tap()
+    advance(page, "기억하세요!")
+    assert page.locator(".search-board .portrait").count() == len(data["target"])
+    advance(page, "정답을 입력하세요!")
+    assert page.locator(".search-board .portrait").count() == 0
+    solve(page, "grid", data)
+    assert page.locator(".search-board .portrait").count() == len(data["target"])
+    assert page.locator(".tip-portraits .portrait").count() == 2
+    print("v0.1 data migration, pattern scores, mascot grid, maze choice, help and restart", flush=True)
+
+
 def check_layout(browser):
     page = browser.new_page()
     for width, height in [(320, 640), (360, 780), (390, 844), (430, 932), (844, 390), (768, 1024), (1440, 1000)]:
         page.set_viewport_size({"width": width, "height": height})
-        for route in ("home", "games", "records", "stats", "settings"):
+        for route, heading in (("home", "한세고 두뇌 게임!"), ("games", "미니게임"), ("records", "나의 기록"),
+                               ("stats", "플레이 통계"), ("settings", "설정")):
             page.goto(BASE + "#" + route, wait_until="load")
+            page.get_by_role("heading", name=heading, exact=True).wait_for()
             inspect_page(page)
     page.close()
     print("320/360/390/430 px, landscape, tablet and desktop navigation layout", flush=True)
@@ -244,6 +310,7 @@ with sync_playwright() as playwright:
     page.clock.install()
     check_games(page)
     check_session_lifecycle(page)
+    check_v02(page)
     assert not issues, issues
     check_layout(browser)
     corrupt = browser.new_page()

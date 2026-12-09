@@ -1,6 +1,7 @@
-import { range } from '../core/math.js';
-import { button } from './shared.js';
-import { makeSequence, selectSequence } from './sequence.js';
+import { range } from '../core/math.js?v=0.2';
+import { portrait } from '../ui/mascots.js?v=0.2';
+import { button } from './shared.js?v=0.2';
+import { makeSequence, selectSequence } from './sequence.js?v=0.2';
 
 const notes = ['도', '레', '미', '파', '솔', '라', '시', '높은 도'];
 
@@ -15,7 +16,10 @@ export default {
       return button(index, `<span>${notes[index]}</span>`, notes[index], `piano-key ${lit ? 'lit' : ''} ${round.miss === index ? 'miss' : ''}`);
     });
     const answer = phase === 'fail' && state.visual ? round.target.map((index) => notes[index]).join(' · ') : '';
-    return `<div class="piano" style="--keys:${round.count}">${keys.join('')}</div><p class="board-note">${answer || `${round.chosen.length} / ${round.target.length} 음`}</p>`;
+    return `<div class="synth">
+      <div class="synth-deck"><div class="synth-performer ${phase === 'memory' ? 'playing-track' : ''}">${portrait('music')}<span aria-hidden="true">♪</span><span aria-hidden="true">♫</span></div>
+      <div class="synth-display"><span>${state.visual ? '시각 보조' : '청각 모드'}</span><strong>${answer || `${round.chosen.length} / ${round.target.length} 음`}</strong></div></div>
+      <div class="piano" style="--keys:${round.count}">${keys.join('')}</div></div>`;
   },
   key: (key, round) => /^[1-8]$/.test(key) && Number(key) <= round.count ? String(Number(key) - 1) : undefined,
   accuracy: (round) => round.chosen.length / round.target.length,

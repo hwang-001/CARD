@@ -1,5 +1,6 @@
-import { range } from '../core/math.js';
-import { button, canReveal, grid, verdict } from './shared.js';
+import { range } from '../core/math.js?v=0.2';
+import { objectGraphic } from '../ui/graphics.js?v=0.2';
+import { button, canReveal, grid, verdict } from './shared.js?v=0.2';
 
 export default {
   id: 'number', name: '넘버 메모리', en: 'NUMBER MEMORY', type: '숫자 기억', group: 'memory', color: '#ffbe70',
@@ -16,8 +17,8 @@ export default {
     const keys = [...'123456789', 'delete', '0', 'clear'];
     const keypad = keys.map((key) => button(key, ({ delete: '⌫', clear: '전체 삭제' })[key] ?? key,
       ({ delete: '마지막 숫자 삭제', clear: '전체 삭제' })[key] ?? key, 'key tile'));
-    return `<div class="number-display" aria-label="${value || '입력 대기'}">${display}</div>`
-      + grid(3, keypad, 'keypad') + button('submit', '제출하기', '숫자 제출', 'primary number-submit');
+    return `<div class="calculator"><div class="instrument-label">${objectGraphic(23)} <span>무랑이의 계산기</span></div><div class="number-display" aria-label="${value || '입력 대기'}">${display}</div>`
+      + grid(3, keypad, 'keypad') + button('submit', '제출하기', '숫자 제출', 'primary number-submit') + '</div>';
   },
   key(key) {
     return /^\d$/.test(key) ? key : ({ Backspace: 'delete', Delete: 'clear', Enter: 'submit' })[key];

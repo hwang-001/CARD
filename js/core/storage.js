@@ -1,6 +1,12 @@
 export const KEY = 'hanse-memory-arcade';
 export const defaults = { sound: true, effects: 0.65, music: 0.24, notes: true,
-  reduced: false, shake: true, symbols: true, visual: false };
+  reduced: false, shake: true, symbols: true, visual: false, mazeActor: 'serang', gridMode: 'classic', colorMode: 'color' };
+
+export const selections = {
+  mazeActor: { serang: '세랑이', murang: '무랑이' },
+  gridMode: { classic: '클래식', mix: '마스코트 혼합' },
+  colorMode: { color: '색상', pattern: '캐릭터 패턴' },
+};
 
 const fresh = () => ({ version: 1, settings: { ...defaults }, tutorials: {}, games: {}, recent: [] });
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -15,6 +21,7 @@ export function load(storage) {
     for (const [key, value] of Object.entries(defaults)) {
       const old = saved.settings?.[key];
       if (typeof value === 'boolean' && typeof old === 'boolean') base.settings[key] = old;
+      if (typeof value === 'string' && Object.hasOwn(selections[key], old)) base.settings[key] = old;
       if (typeof value === 'number' && Number.isFinite(old) && old >= 0 && old <= 1) base.settings[key] = old;
     }
     if (isObject(saved.tutorials)) base.tutorials = saved.tutorials;
@@ -24,7 +31,11 @@ export function load(storage) {
       for (const key of ['best', 'level', 'plays', 'time', 'accuracy', 'combo']) entry[key] = number(game[key]);
       if (isObject(game.modes)) {
         for (const [mode, stats] of Object.entries(game.modes)) {
-          if (isObject(stats) && /^(easy|normal|hard|endless)(:(visual|audio))?$/.test(mode)) {
+          const [difficulty, variant] = mode.split(':');
+          const variants = { sound: ['visual', 'audio'], grid: ['mix'], color: ['pattern'] };
+          const validMode = /^(easy|normal|hard|endless)$/.test(difficulty)
+            && (!mode.includes(':') || (mode === `${difficulty}:${variant}` && variants[id]?.includes(variant)));
+          if (isObject(stats) && validMode) {
             entry.modes[mode] = { best: number(stats.best), level: number(stats.level) };
           }
         }
@@ -58,8 +69,11 @@ export function resetRecords(state) {
   state.recent = [];
 }
 
-export function modeKey(difficulty, id, visual) {
-  return id === 'sound' ? `${difficulty}:${visual ? 'visual' : 'audio'}` : difficulty;
+export function modeKey(difficulty, id, visual, options = {}) {
+  if (id === 'sound') return `${difficulty}:${visual ? 'visual' : 'audio'}`;
+  if (id === 'grid' && options.gridMode === 'mix') return `${difficulty}:mix`;
+  if (id === 'color' && options.colorMode === 'pattern') return `${difficulty}:pattern`;
+  return difficulty;
 }
 
 export function record(state, run) {

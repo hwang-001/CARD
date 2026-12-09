@@ -9,8 +9,8 @@ export const palette = [
   { color: '#f8efd9', label: '크림', mark: '◎' },
 ];
 
-export function button(action, content, label, classes = '', style = '') {
-  return `<button type="button" class="${classes}" data-act="${action}" aria-label="${label}"${style ? ` style="${style}"` : ''}>${content}</button>`;
+export function button(action, content, label, classes = '', style = '', pressed) {
+  return `<button type="button" class="${classes}" data-act="${action}" aria-label="${label}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}${style ? ` style="${style}"` : ''}>${content}</button>`;
 }
 
 export function grid(columns, cells, classes = '') {

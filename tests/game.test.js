@@ -140,3 +140,52 @@ test('versioned saves recover from corruption and sound leaderboards are indepen
   assert.deepEqual(load(undefined).games, {});
   assert.equal(save(undefined, state), false);
 });
+
+test('mascot grid uses both characters and validates the chosen identity at higher levels', () => {
+  const game = get('grid');
+  assert.equal(game.create(7, seeded(123), { gridMode: 'classic' }).casts, null);
+  const round = game.create(7, seeded(123), { gridMode: 'mix' });
+  assert.equal(round.identity, true);
+  assert.deepEqual(new Set(Object.values(round.casts)), new Set(['cheer', 'murang']));
+  assert.doesNotMatch(game.view(round, 'input'), /class="tile[^"]*"[^>]*><span aria-hidden="true" class="portrait/);
+  game.act(round, 'actor-cheer');
+  assert.equal(game.act(round, String(round.target[1])).result, 'fail');
+  const solved = game.create(7, seeded(123), { gridMode: 'mix' });
+  for (const index of solved.target) {
+    game.act(solved, `actor-${solved.casts[index]}`);
+    const next = game.act(solved, String(index));
+    assert.equal(next.result, solved.chosen.length === solved.target.length ? 'success' : undefined);
+  }
+});
+
+test('new modes preserve v0.1 scores, settings, and storage format after reload', () => {
+  const legacy = { version: 1, settings: { sound: false, effects: 0.35 }, tutorials: { color: true },
+    games: { color: { best: 980, level: 9, plays: 4, modes: { normal: { best: 980, level: 9 } }, history: [250, 980] } },
+    recent: [{ id: 'color', mode: 'normal', score: 980, date: 1 }] };
+  let content = JSON.stringify(legacy);
+  const storage = { getItem: () => content, setItem: (_, value) => { content = value; } };
+  const state = load(storage);
+  state.settings.colorMode = 'pattern';
+  state.settings.mazeActor = 'murang';
+  record(state, { id: 'color', mode: 'normal:pattern', score: 700, level: 4, time: 1000, accuracy: 1, combo: 2 });
+  record(state, { id: 'grid', mode: 'normal:mix', score: 450, level: 2, time: 1000, accuracy: 1, combo: 1 });
+  save(storage, state);
+  const loaded = load(storage);
+  assert.deepEqual(loaded.games.color.modes, { normal: { best: 980, level: 9 }, 'normal:pattern': { best: 700, level: 4 } });
+  assert.equal(loaded.games.grid.modes['normal:mix'].best, 450);
+  assert.equal(loaded.version, 1);
+  assert.equal(loaded.recent.at(-1).date, 1);
+  assert.equal(loaded.settings.colorMode, 'pattern');
+  assert.equal(loaded.settings.mazeActor, 'murang');
+  assert.equal(loaded.settings.sound, false);
+  assert.equal(loaded.settings.effects, 0.35);
+  assert.equal(loaded.tutorials.color, true);
+});
+
+test('audio-only memory has identical visuals for different notes', () => {
+  const sound = get('sound');
+  const round = sound.create(1, seeded(123));
+  const view = (cue, visual) => sound.view(round, 'memory', { cue, visual, pressed: -1 });
+  assert.equal(view(1, false), view(2, false));
+  assert.notEqual(view(1, true), view(2, true));
+});

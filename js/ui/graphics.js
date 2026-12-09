@@ -1,3 +1,5 @@
+import { mascotName, portrait } from './mascots.js?v=0.2';
+
 const paths = {
   home: '<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-8h6v8"/>',
   games: '<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>',
@@ -15,6 +17,8 @@ const paths = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   check: '<path d="m5 12 4 4 10-10"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  reset: '<path d="M3 5v6h6M4 11a8 8 0 1 1 1 6"/>' ,
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8c-.7.4-1 1-1 2.2m0 2.7h.01"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z"/>',
 };
 
@@ -41,17 +45,23 @@ const objects = [
   ['가방', '<path fill="#88a9fd" d="M13 29q0-13 19-13t19 13v25H13Z"/><path d="M26 16q-2-13 6-13t6 13" fill="none"/><rect x="21" y="35" width="22" height="13" rx="3" fill="#bdceff"/>'],
   ['달', '<path fill="#ffe3a8" d="M45 7C21 0 5 17 9 37c3 19 26 25 44 12C33 54 19 18 45 7Z"/>'],
   ['조개', '<path fill="#f0a0ad" d="M23 52C1 39 4 15 20 16c4-11 16-11 23 0 16-1 22 23-2 36z"/><path d="m20 16 10 34m13-34L34 50" fill="none"/>'],
-  ['세랑이', 'serang'],
-  ['세랑이 집중', 'serang-focus'],
-  ['여우', 'fox'],
+  ['세랑이 환호', 'cheer'],
+  ['세랑이 음악', 'music'],
+  ['무랑이', 'murang'],
+  ['무랑이 응원', 'heart'],
+  ['학교 로고', 'school'],
+  ['계산기', '<rect x="14" y="6" width="36" height="52" rx="7" fill="#8cbde3"/><rect x="20" y="13" width="24" height="12" rx="3" fill="#d8f1dc"/><path d="M23 33h2m7 0h2m7 0h2M23 40h2m7 0h2m7 0h2M23 47h2m7 0h2m7 0h2" stroke-width="4"/>'],
+  ['동전', '<ellipse cx="29" cy="41" rx="22" ry="14" fill="#D18C3C"/><ellipse cx="35" cy="27" rx="21" ry="18" fill="#FFD081"/><path d="m30 20 2 12 4-6 4 6 2-12m-16 5h20" fill="none"/>'],
+  ['장부', '<rect x="11" y="8" width="43" height="49" rx="6" fill="#80cdb1"/><path d="M21 8v49m8-37h16m-16 10h16m-16 10h16" fill="none"/>'],
 ];
 
 export function objectGraphic(index, changed = false) {
   const [, image] = objects[index];
-  if (!image.startsWith('<')) {
-    return `<img class="object-art" src="./assets/characters/${image}.svg" alt="" draggable="false">`;
-  }
+  if (!image.startsWith('<')) return portrait(image, 'object-art');
   return `<svg class="object-art${changed ? ' recolor' : ''}" viewBox="0 0 64 64" stroke="#1c2340" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${image}</svg>`;
 }
 export const objectName = (index) => objects[index][0];
 export const objectCount = objects.length;
+
+export const schoolFaces = [18, 19, 20, 21, 22, 23, 24, 25];
+export const posePairs = new Map([[18, 19], [19, 18], [20, 21], [21, 20]]);

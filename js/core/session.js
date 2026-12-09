@@ -1,4 +1,4 @@
-import { difficulties, roundPoints } from './math.js';
+import { difficulties, roundPoints } from './math.js?v=0.2';
 
 export class Session {
   constructor(game, options, audio, changes, finish, now = () => performance.now()) {
@@ -25,7 +25,7 @@ export class Session {
   }
 
   newRound(first = false) {
-    this.round = this.game.create(this.level, Math.random);
+    this.round = this.game.create(this.level, Math.random, this.options);
     this.cue = -1;
     this.lastCue = -1;
     this.pressed = -1;

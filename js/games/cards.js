@@ -1,10 +1,11 @@
-import { pick, range, shuffled } from '../core/math.js';
-import { objectCount, objectGraphic, objectName } from '../ui/graphics.js';
-import { button, canReveal, grid, verdict } from './shared.js';
+import { pick, range, shuffled } from '../core/math.js?v=0.2';
+import { objectCount, objectGraphic, objectName } from '../ui/graphics.js?v=0.2';
+import { portrait } from '../ui/mascots.js?v=0.2';
+import { button, canReveal, grid, verdict } from './shared.js?v=0.2';
 
 const themes = [
-  [18, 19, 20], [4, 10, 20], [0, 6, 12], [3, 9, 15],
-  [5, 11, 14], [1, 7, 8, 13, 16], [2, 17, 7],
+  [18, 19, 20, 21, 22], [20, 23, 24, 25, 3], [21, 6, 12, 0],
+  [22, 9, 15, 23], [19, 5, 11, 14], [18, 7, 8, 13, 16], [20, 2, 17, 7],
 ];
 
 export default {
@@ -27,7 +28,7 @@ export default {
       const shown = canReveal(phase) || matched || round.open.includes(index);
       const front = objectGraphic(face);
       const label = shown ? `${index + 1}번 카드, ${objectName(face)}${matched ? ', 짝 맞춤' : ''}` : `${index + 1}번 카드`;
-      return button(index, `<span class="card-rotor"><span class="card-back">✦</span><span class="card-front" aria-hidden="true">${front}</span></span>`, label, `flip-card ${shown ? 'flipped' : ''} ${matched ? 'matched' : ''}`);
+      return button(index, `<span class="card-rotor"><span class="card-back">${portrait('school')}</span><span class="card-front" aria-hidden="true">${front}</span></span>`, label, `flip-card ${shown ? 'flipped' : ''} ${matched ? 'matched' : ''}`);
     });
     return grid(round.columns, cells, 'cards-board') + `<p class="board-note">남은 시도 ${round.allowance - round.moves}회 · 맞춘 짝 ${round.matched.length / 2} / ${round.deck.length / 2}</p>`;
   },

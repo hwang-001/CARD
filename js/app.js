@@ -1,11 +1,13 @@
-import { Session } from './core/session.js';
-import { ArcadeAudio } from './core/audio.js';
-import { difficulties, range } from './core/math.js';
-import { getStorage, load, modeKey, record, resetRecords, save } from './core/storage.js';
-import { games } from './games/index.js';
-import { icon } from './ui/graphics.js';
-import { duration, gallery, hero, navLinks, navigation, percent, points, records, settingControls } from './ui/lobby.js';
-import { thumbnail } from './ui/thumbnails.js';
+import { Session } from './core/session.js?v=0.2';
+import { ArcadeAudio } from './core/audio.js?v=0.2';
+import { difficulties, range } from './core/math.js?v=0.2';
+import { getStorage, load, modeKey, record, resetRecords, save, selections } from './core/storage.js?v=0.2';
+import { games } from './games/index.js?v=0.2';
+import { icon } from './ui/graphics.js?v=0.2';
+import { duration, gallery, hero, navLinks, navigation, percent, points, records, settingControls } from './ui/lobby.js?v=0.2';
+import { asset, portrait } from './ui/mascots.js?v=0.2';
+import { reaction } from './ui/reactions.js?v=0.2';
+import { thumbnail } from './ui/thumbnails.js?v=0.2';
 
 const main = document.querySelector('#main');
 const header = document.querySelector('#header');
@@ -20,6 +22,8 @@ let filter = 'all';
 let active;
 let session;
 let options = { difficulty: 'normal', visual: state.settings.visual };
+let helpOpen = false;
+let priorBest;
 let lastRun;
 let high;
 let pointer;
@@ -43,12 +47,12 @@ function persist() {
 function shell(selected) {
   document.body.classList.toggle('playing', route === 'play');
   header.innerHTML = `<div class="header-inner"><a class="brand" href="#home">
-    <img src="./assets/characters/school.svg" alt="" width="41" height="41">
+    <img src="${asset('school')}" alt="한국세무금융고등학교 로고" width="43" height="43">
     <span><b>한세고 두뇌 게임!</b><small>HANSE MEMORY ARCADE</small></span></a>
     <nav class="desktop-nav" aria-label="주 메뉴">${navLinks(selected)}</nav>
     <button type="button" data-command="mute" class="icon-button sound-toggle" aria-pressed="${!state.settings.sound}" aria-label="${state.settings.sound ? '일반 사운드 끄기' : '일반 사운드 켜기'}">${icon(state.settings.sound ? 'volume' : 'mute', 19)}</button></div>`;
   mobile.innerHTML = navLinks(selected);
-  footer.innerHTML = `<div class="footer-inner"><span>© 한국세무금융고등학교 · HANSE MEMORY ARCADE</span><span>v0.1</span></div>`;
+  footer.innerHTML = `<div class="footer-inner"><span>© 한국세무금융고등학교 · HANSE MEMORY ARCADE</span><span>v0.2</span></div>`;
 }
 
 function stopSession() {
@@ -68,7 +72,7 @@ function openRoute() {
   route = validRoutes.has(requested) ? requested : 'home';
   shell(route);
   if (route === 'home' || route === 'games') {
-    main.innerHTML = (route === 'home' ? hero() : '') + gallery(games, state, filter);
+    main.innerHTML = (route === 'home' ? hero(games, state) : '') + gallery(games, state, filter);
   } else if (route === 'records' || route === 'stats') {
     main.innerHTML = records(games, state, route === 'stats');
   } else {
@@ -83,6 +87,22 @@ function navigate(page) {
   else location.hash = page;
 }
 
+const gameOptions = {
+  grid: ['gridMode', '기억 방식'],
+  maze: ['mazeActor', '플레이 캐릭터'],
+  color: ['colorMode', '기억 방식'],
+};
+
+function setupChoice(game) {
+  if (!gameOptions[game.id]) return '';
+  const [key, title] = gameOptions[game.id];
+  return `<fieldset class="game-options"><legend>${title}</legend>
+    ${Object.entries(selections[key]).map(([value, label]) =>
+      `<label><input type="radio" name="${key}" data-setting="${key}" value="${value}" ${state.settings[key] === value ? 'checked' : ''}>
+        <span>${key === 'mazeActor' ? portrait(value) : ''}${label}</span></label>`).join('')}
+  </fieldset>`;
+}
+
 function setup(game) {
   stopSession();
   active = game;
@@ -95,10 +115,11 @@ function setup(game) {
   main.innerHTML = `<section class="inner-page setup" style="--accent:${game.color}">
     <a href="#games" class="back-link">${icon('back', 17)} 게임 선택</a>
     <div class="panel setup-panel">
-      <div class="setup-art card-art">${thumbnail(game)}</div>
+      <div class="setup-art card-art">${thumbnail(game)}${portrait(game.id === 'sound' ? 'music' : 'murang', 'gallery-actor')}</div>
       <div class="setup-content"><div class="section-kicker">${game.en}</div><h1>${game.name}</h1><p>${game.description}</p>
-        <div class="tutorial-note"><img src="./assets/characters/${silent ? 'fox' : 'serang'}.svg" alt=""><div><strong>세랑이의 플레이 가이드</strong><p>${game.guide}</p></div></div>
+        <div class="tutorial-note">${portrait('murang')}<div><strong>무랑이의 플레이 가이드</strong><p>${game.guide}</p></div></div>
         <h2>난이도</h2><div class="difficulty-list" aria-label="난이도">${modes}</div>
+        ${setupChoice(game)}
         ${silent ? `<div class="sound-options">
           <label><input type="checkbox" data-setting="notes" ${state.settings.notes ? 'checked' : ''}> 게임 음을 별도로 재생</label>
           <label><input type="checkbox" data-setting="visual" ${options.visual ? 'checked' : ''}> 시각 보조 모드</label>
@@ -115,23 +136,23 @@ const phaseLabels = {
   success: '정답!', fail: '아쉬워요!',
 };
 
-function mascotMessage(run) {
-  if (run.paused) return '쉬었다가 계속해도 괜찮아요.';
-  if (run.phase === 'fail') return '정답을 확인하고 새로운 문제에 도전해요.';
-  if (run.phase === 'success') {
-    if ([5, 10, 20].includes(run.combo)) return `${run.combo}콤보 달성! 정말 멋져요!`;
-    return run.options.practice ? '잘했어요! 연습을 마쳤어요.' : `+${points(run.gain)}점 · 다음 레벨로 가요!`;
-  }
-  if (run.phase === 'memory') return run.game.id === 'sound' ? '음의 순서에 집중해요.' : '지금 보이는 것을 자세히 기억해요.';
-  if (run.phase === 'input') return run.game.id === 'objects' ? '달라진 칸을 모두 고른 뒤 제출하세요.' : '방금 기억한 답을 입력해요.';
-  return run.options.practice ? '연습 기록은 점수에 포함되지 않아요.' : '시작할 준비가 되었나요?';
+function animatedValue(selector, value) {
+  const node = main.querySelector(selector);
+  if (node.textContent === value) return;
+  const child = document.createElement('span');
+  if (node.textContent) child.className = 'stat-pop';
+  child.textContent = value;
+  node.replaceChildren(child);
 }
 
 function gameShell() {
-  main.innerHTML = `<section class="play-page" style="--accent:${active.color}">
+  main.innerHTML = `<section class="play-page" data-theme="${active.id}" style="--accent:${active.color}">
     <div class="play-heading">
       <div><a class="back-link" href="#home">${icon('back', 16)} 홈</a><h1>${active.name}</h1></div>
-      <button type="button" class="secondary pause-button" data-command="pause">${icon('pause', 17)} <span>일시정지</span></button>
+      <div class="play-tools">
+        <button type="button" class="icon-button" data-command="help" aria-label="게임 설명">${icon('help', 18)}</button>
+        <button type="button" class="icon-button pause-button" data-command="pause" aria-label="일시정지">${icon('pause', 18)}</button>
+      </div>
     </div>
     <div class="hud">
       <div><span>레벨</span><b id="level"></b></div><div><span>현재 점수</span><b id="score"></b></div>
@@ -142,7 +163,7 @@ function gameShell() {
       <div class="time-track"><i id="time-bar"></i></div>
       <div class="arena"><div id="board" class="board"></div><div id="overlay"></div></div>
     </div>
-    <div id="mascot" class="mascot-tip"><img src="./assets/characters/${active.id === 'sound' ? 'fox' : 'serang'}.svg" alt=""><p id="game-tip"></p></div>
+    <div id="mascot" class="mascot-tip"><div class="tip-portraits"></div><p id="game-tip"></p></div>
   </section>`;
 }
 
@@ -181,26 +202,31 @@ function updateGame(repaint) {
   main.querySelector('#time-bar').style.width = `${100 * remaining / run.limit}%`;
   if (!repaint) return;
 
-  text('#level', `Lv.${run.level}`);
-  text('#score', points(run.score));
+  animatedValue('#level', `Lv.${run.level}`);
+  animatedValue('#score', points(run.score));
   text('#best', points(state.games[active.id]?.modes[run.options.mode]?.best));
-  text('#combo', `${run.combo}×`);
+  animatedValue('#combo', `${run.combo}×`);
+  main.querySelector('#combo').classList.toggle('combo-hot', run.combo >= 5);
   const hearts = main.querySelector('#hearts');
   if (hearts.dataset.count !== String(run.hearts)) {
+    const previous = Number(hearts.dataset.count ?? run.hearts);
     hearts.dataset.count = run.hearts;
     hearts.setAttribute('aria-label', `체력 ${run.hearts} / 3`);
-    hearts.innerHTML = range(3).map((index) => `<span class="${index < run.hearts ? 'heart-full' : 'heart-empty'}">${icon('heart', 15)}</span>`).join('');
+    hearts.innerHTML = range(3).map((index) => `<span class="${index < run.hearts ? 'heart-full' : 'heart-empty'} ${index >= run.hearts && index < previous ? 'heart-lost' : ''}">${icon('heart', 15)}</span>`).join('');
   }
   const tip = main.querySelector('#mascot');
   tip.dataset.phase = run.paused ? 'paused' : run.phase;
-  const mascot = tip.querySelector('img');
-  const portrait = active.id === 'sound' ? 'fox' : !run.paused && ['memory', 'input'].includes(run.phase) ? 'serang-focus' : 'serang';
-  const src = `./assets/characters/${portrait}.svg`;
-  if (mascot.getAttribute('src') !== src) mascot.setAttribute('src', src);
+  const { actor, duo, line } = reaction(run);
+  const pose = `${actor}${duo ? '-duo' : ''}`;
+  if (tip.dataset.pose !== pose) {
+    tip.dataset.pose = pose;
+    tip.querySelector('.tip-portraits').innerHTML = portrait(actor) + (duo ? portrait(actor === 'heart' ? 'cheer' : 'heart') : '');
+  }
+  const special = run.phase === 'success' && !run.paused;
   const status = run.paused ? '일시정지' : phaseLabels[run.phase];
   text('#phase-label', status);
   main.querySelector('.play-panel').dataset.phase = run.paused ? 'paused' : run.phase;
-  text('#game-tip', mascotMessage(run));
+  text('#game-tip', line);
 
   const overlay = main.querySelector('#overlay');
   const board = main.querySelector('#board');
@@ -208,10 +234,15 @@ function updateGame(repaint) {
   let content = '';
   if (run.paused) {
     content = `<div class="round-overlay pause-overlay" role="group" aria-label="일시정지 메뉴">
-      <strong>잠깐 쉬어가기</strong><button type="button" class="primary" data-command="resume">${icon('play', 17)} 이어서 플레이</button>
-      <button type="button" class="secondary" data-command="end">게임 종료</button></div>`;
+      <strong>${helpOpen ? '게임 설명' : '잠깐 쉬어가기'}</strong>
+      ${helpOpen ? `<p>${active.guide}</p>` : ''}
+      <button type="button" class="primary" data-command="resume">${icon('play', 17)} 이어서 플레이</button>
+      <div class="pause-actions"><button type="button" class="secondary" data-command="restart">${icon('reset', 15)} 재시작</button>
+      <button type="button" class="secondary" data-command="end">게임 종료</button></div></div>`;
   } else if (run.phase === 'ready') {
-    content = `<div class="round-overlay countdown" aria-hidden="true"><strong>${Math.ceil(remaining / 1000)}</strong></div>`;
+    content = `<div class="round-overlay countdown" aria-hidden="true">${portrait('school')}<strong>${Math.max(1, Math.ceil(remaining / 1000))}</strong></div>`;
+  } else if (special) {
+    content = `<div class="round-award" aria-hidden="true"><i>✦</i><i>✦</i><i>✦</i><strong>+${points(run.gain)}</strong></div>`;
   }
   if (content !== previousOverlay) {
     overlay.innerHTML = content;
@@ -237,6 +268,7 @@ async function start(practice) {
     return;
   }
   const attempt = ++launch;
+  const preferences = { ...state.settings };
   const game = active;
   const issue = route;
   const ready = await audio.unlock();
@@ -253,8 +285,10 @@ async function start(practice) {
   shell('games');
   gameShell();
   previousOverlay = '';
-  const mode = modeKey(options.difficulty, game.id, options.visual);
-  session = new Session(game, { ...options, mode, practice }, audio, updateGame, (run) => {
+  helpOpen = false;
+  const mode = modeKey(options.difficulty, game.id, options.visual, preferences);
+  priorBest = state.games[game.id]?.modes[mode]?.best;
+  session = new Session(game, { ...preferences, ...options, mode, practice }, audio, updateGame, (run) => {
     session = undefined;
     high = !practice && record(state, run);
     lastRun = run;
@@ -279,9 +313,11 @@ function showResults(practice) {
   main.innerHTML = `<section class="inner-page result" style="--accent:${active.color}"><div class="panel result-panel ${high ? 'high-score' : ''}">
     <div class="result-stage">
       ${high ? `<div class="confetti" aria-hidden="true">${range(12).map((index) => `<i style="--i:${index}"></i>`).join('')}</div>` : ''}
-      <img src="./assets/characters/serang.svg" alt="">
-      <div><div class="section-kicker">${active.name}</div><h1>${practice ? '연습 완료' : high ? '새로운 최고 기록!' : '게임 결과'}</h1>
-      <div class="result-score">${points(run.score)} <small>점</small></div><p>${practice ? '연습 결과는 개인 기록에 포함되지 않아요.' : high ? '세랑이와 함께 기록을 축하해요!' : '플레이를 마쳤어요. 한 번 더 도전해 볼까요?'}</p></div>
+      <div class="result-ring" aria-hidden="true"></div>
+      ${portrait(high ? 'cheer' : 'serang', 'result-actor result-serang')}${portrait('heart', 'result-actor result-murang')}
+      <div class="result-lead"><div class="section-kicker">${active.name}</div><h1>${practice ? '연습 완료' : high ? '새로운 최고 기록!' : '게임 결과'}</h1>
+      <div class="result-score">${points(run.score)} <small>점</small></div>
+      <p>${practice ? '연습 결과는 개인 기록에 포함되지 않아요.' : priorBest === undefined ? '첫 번째 플레이 기록' : `이전 최고 ${points(priorBest)}점${high ? ` · +${points(run.score - priorBest)}점 갱신` : ''}`}</p></div>
     </div>
     <div class="result-metrics">${measures.map(([label, value]) => `<div><span>${label}</span><b>${value}</b></div>`).join('')}</div>
     <div class="actions"><button class="primary" type="button" data-command="start">${icon('play', 18)} ${practice ? '정식 게임 시작' : '다시 도전'}</button>
@@ -291,7 +327,7 @@ function showResults(practice) {
   resetScroll();
 }
 
-function command(name) {
+function command(name, trigger) {
   if (name === 'mute') {
     state.settings.sound = !state.settings.sound;
     if (!state.settings.sound) audio.stop(false);
@@ -303,7 +339,19 @@ function command(name) {
     persist();
   } else if (name === 'start' || name === 'practice') {
     void start(name === 'practice');
+  } else if (name === 'greet') {
+    trigger.animate?.(document.documentElement.classList.contains('reduced') || matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? [{ opacity: 0.7 }, { opacity: 1 }] : [{ translate: '0 0' }, { translate: '0 -12px' }, { translate: '0 0' }],
+    { duration: 260, easing: 'ease-out' });
+  } else if (name === 'restart') {
+    if (session) void start(session.options.practice);
+  } else if (name === 'help') {
+    if (!session) return;
+    helpOpen = true;
+    if (session.paused) updateGame(true);
+    else session.togglePause(true);
   } else if (name === 'pause' || name === 'resume') {
+    helpOpen = false;
     session?.togglePause();
     if (name === 'resume') main.querySelector('.pause-button')?.focus();
   } else if (name === 'end') {
@@ -334,7 +382,7 @@ document.addEventListener('click', (event) => {
   if (game) {
     void audio.unlock().then(() => audio.effect('tap'));
     setup(games.find((entry) => entry.id === game));
-  } else if (action) command(action);
+  } else if (action) command(action, trigger);
   else if (difficulty) {
     options.difficulty = difficulty;
     main.querySelectorAll('[data-difficulty]').forEach((button) =>
@@ -356,7 +404,8 @@ document.addEventListener('input', (event) => {
   const input = event.target;
   const key = input.dataset.setting;
   if (!key) return;
-  state.settings[key] = input.type === 'range' ? Number(input.value) / 100 : input.checked;
+  state.settings[key] = input.type === 'range' ? Number(input.value) / 100
+    : input.type === 'radio' ? input.value : input.checked;
   if (input.type === 'range') input.nextElementSibling.textContent = `${input.value}%`;
   if (key === 'visual') options.visual = input.checked;
   if (key === 'sound') shell(route);
@@ -368,7 +417,7 @@ document.addEventListener('keydown', (event) => {
   if (!session || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key === 'Escape') {
     event.preventDefault();
-    session.togglePause();
+    command(session.paused ? 'resume' : 'pause');
     return;
   }
   if (event.key === 'Enter' && event.target.closest('button, a')) return;

@@ -1,8 +1,16 @@
 # 에셋 출처 및 권리
 
-| 파일 | 출처와 사용 범위 |
+| 게임 파일 | 사용자가 제공한 ZIP 내 원본 |
 | --- | --- |
-| `assets/characters/serang.svg`, `serang-focus.svg`, `fox.svg`, `school.svg` | 사용자가 대화에 제공한 한국세무금융고등학교 캐릭터·학교 로고 이미지를 참고해 이 프로젝트에서 그린 임시 SVG입니다. 원본 파일은 작업 공간에 제공되지 않았습니다. 학교 캐릭터와 로고의 권리는 각 권리자에게 있습니다. 공식 에셋으로 교체할 때 같은 파일명을 유지하거나 HTML·JavaScript의 상대 경로를 갱신하세요. |
-| `js/ui/graphics.js`, `js/ui/thumbnails.js` | 이 프로젝트를 위해 제작한 SVG 아이콘, 물체 그림, 게임 썸네일입니다. |
-| `js/core/audio.js` | 브라우저에서 Web Audio API로 생성하는 효과음, 건반음, 배경 음악입니다. 외부 음원 파일은 없습니다. |
-| 글꼴 | 운영체제와 기기에 설치된 시스템 글꼴을 사용합니다. 글꼴 파일을 함께 배포하지 않습니다. |
+| `assets/characters/murang.webp` | `한국세무금융고등학교 캐릭터-27.png` |
+| `assets/characters/murang-heart.webp` | `한국세무금융고등학교 캐릭터-30.png` |
+| `assets/characters/serang-cheer.webp` | `한국세무금융고등학교 캐릭터-36.png` |
+| `assets/characters/serang-run.webp` | `한국세무금융고등학교 캐릭터-38.png` |
+| `assets/characters/serang-music.webp` | `한국세무금융고등학교 캐릭터-39.png` |
+| `assets/characters/school-crest.webp` | 학교 로고 ZIP의 원형 교표 `한국세무금융고등학교-37.png` |
+
+캐릭터는 `세랑이 무랑이 전체 이미지.zip`, 교표는 `학교 로고 파일.zip`을 사용했습니다. 원본의 투명 여백을 자르고 캐릭터를 표시 크기에 맞춰 비율을 유지하며 축소한 뒤 무손실 WebP로 인코딩했습니다. 원형 교표는 원본의 색상과 형태를 유지하고 투명 여백만 잘랐습니다. 학교 캐릭터 및 교표의 권리는 각 권리자에게 있습니다.
+
+- `js/ui/graphics.js` 및 `js/ui/thumbnails.js`는 게임을 위해 만든 SVG 아이콘과 그래픽을 포함합니다.
+- `js/core/audio.js`는 Web Audio API로 효과음, 건반 음, 배경 음악을 생성합니다.
+- 글꼴은 운영체제와 기기에서 제공하는 글꼴을 사용합니다.
