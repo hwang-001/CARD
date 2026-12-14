@@ -1,6 +1,6 @@
-import { pick, range, shuffled } from '../core/math.js?v=0.2';
-import { mascotName, portrait } from '../ui/mascots.js?v=0.2';
-import { button, canReveal, grid, verdict } from './shared.js?v=0.2';
+import { pick, range, shuffled } from '../core/math.js?v=0.3';
+import { mascotName, portrait } from '../ui/mascots.js?v=0.3';
+import { button, canReveal, grid, verdict } from './shared.js?v=0.3';
 
 const mascots = ['cheer', 'murang'];
 
@@ -36,7 +36,7 @@ export default {
   act(round, action) {
     if (round.identity && action.startsWith('actor-')) {
       round.paint = action.slice(6);
-      return { sound: 'tap' };
+      return { sound: 'actor' };
     }
     const index = Number(action);
     if (round.chosen.includes(index)) return;

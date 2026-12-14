@@ -1,6 +1,6 @@
-import { range, shuffled } from '../core/math.js?v=0.2';
-import { objectGraphic, objectName, posePairs, schoolFaces } from '../ui/graphics.js?v=0.2';
-import { button, canReveal, grid, verdict } from './shared.js?v=0.2';
+import { range, shuffled } from '../core/math.js?v=0.3';
+import { objectGraphic, objectName, posePairs, schoolFaces } from '../ui/graphics.js?v=0.3';
+import { button, canReveal, grid, verdict } from './shared.js?v=0.3';
 
 const changes = ['remove', 'add', 'move', 'color', 'replace', 'pose', 'swap'];
 
@@ -71,6 +71,6 @@ export default {
     if (action === 'submit') return verdict(this.accuracy(round) === 1, this.accuracy(round));
     const index = Number(action);
     round.chosen = round.chosen.includes(index) ? round.chosen.filter((cell) => cell !== index) : [...round.chosen, index];
-    return { sound: 'tile' };
+    return { sound: 'discover' };
   },
 };

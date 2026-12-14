@@ -1,13 +1,15 @@
-import { Session } from './core/session.js?v=0.2';
-import { ArcadeAudio } from './core/audio.js?v=0.2';
-import { difficulties, range } from './core/math.js?v=0.2';
-import { getStorage, load, modeKey, record, resetRecords, save, selections } from './core/storage.js?v=0.2';
-import { games } from './games/index.js?v=0.2';
-import { icon } from './ui/graphics.js?v=0.2';
-import { duration, gallery, hero, navLinks, navigation, percent, points, records, settingControls } from './ui/lobby.js?v=0.2';
-import { asset, portrait } from './ui/mascots.js?v=0.2';
-import { reaction } from './ui/reactions.js?v=0.2';
-import { thumbnail } from './ui/thumbnails.js?v=0.2';
+import { Session } from './core/session.js?v=0.3';
+import { ArcadeAudio } from './core/audio.js?v=0.3';
+import { instruments, pitchCodes, pitches, soundProfile } from './core/audio-profile.js?v=0.3';
+import { keybed, keyLabel } from './games/sound.js?v=0.3';
+import { difficulties, range } from './core/math.js?v=0.3';
+import { getStorage, load, modeKey, record, resetRecords, save, selections } from './core/storage.js?v=0.3';
+import { games } from './games/index.js?v=0.3';
+import { icon } from './ui/graphics.js?v=0.3';
+import { duration, gallery, hero, navLinks, navigation, percent, points, records, settingControls } from './ui/lobby.js?v=0.3';
+import { asset, portrait } from './ui/mascots.js?v=0.3';
+import { reaction } from './ui/reactions.js?v=0.3';
+import { thumbnail } from './ui/thumbnails.js?v=0.3';
 
 const main = document.querySelector('#main');
 const header = document.querySelector('#header');
@@ -28,6 +30,9 @@ let lastRun;
 let high;
 let pointer;
 let saved = true;
+let previewRequest = 0;
+let auditioning = false;
+let launch = 0;
 
 const text = (selector, value) => {
   const node = main.querySelector(selector);
@@ -52,7 +57,7 @@ function shell(selected) {
     <nav class="desktop-nav" aria-label="주 메뉴">${navLinks(selected)}</nav>
     <button type="button" data-command="mute" class="icon-button sound-toggle" aria-pressed="${!state.settings.sound}" aria-label="${state.settings.sound ? '일반 사운드 끄기' : '일반 사운드 켜기'}">${icon(state.settings.sound ? 'volume' : 'mute', 19)}</button></div>`;
   mobile.innerHTML = navLinks(selected);
-  footer.innerHTML = `<div class="footer-inner"><span>© 한국세무금융고등학교 · HANSE MEMORY ARCADE</span><span>v0.2</span></div>`;
+  footer.innerHTML = `<div class="footer-inner"><span>© 한국세무금융고등학교 · HANSE MEMORY ARCADE</span><span>v0.3</span></div>`;
 }
 
 function stopSession() {
@@ -66,8 +71,31 @@ function resetScroll() {
   main.focus({ preventScroll: true });
 }
 
+function syncMusic() {
+  const menuTrack = route === 'home' ? 'home' : route === 'result' ? (high ? 'record' : 'result') : 'games';
+  const track = route === 'play' ? (!session?.paused && active.id !== 'sound' ? active.id : undefined)
+    : route === 'setup' && active?.id === 'sound' ? (auditioning ? undefined : 'sound') : menuTrack;
+  audio.music(document.hidden ? undefined : track);
+}
+
+function awaken() {
+  if (audio.context?.state === 'running') return;
+  void audio.unlock().then((ready) => { if (ready) syncMusic(); });
+}
+
+function leavePreview() {
+  previewRequest++;
+  auditioning = false;
+  if (route === 'setup' && active?.id === 'sound') {
+    for (const voice of audio.voices) if (voice.bus === 'notes') audio.cut(voice);
+  }
+}
+
 function openRoute() {
+  launch++;
+  leavePreview();
   stopSession();
+  audio.focus(false, false);
   const requested = location.hash.slice(1);
   route = validRoutes.has(requested) ? requested : 'home';
   shell(route);
@@ -79,6 +107,7 @@ function openRoute() {
     main.innerHTML = settingControls(state.settings);
     if (!saved) text('#storage-status', '브라우저 저장소를 사용할 수 없어 이번 접속 중에만 유지됩니다.');
   }
+  syncMusic();
   resetScroll();
 }
 
@@ -103,12 +132,54 @@ function setupChoice(game) {
   </fieldset>`;
 }
 
+function previewKeys() {
+  const level = difficulties[options.difficulty].start;
+  const keys = soundProfile(options.difficulty, level).keys;
+  return keybed(keys, (pitch) => `<button type="button" class="piano-key" data-preview="${pitch}" aria-label="${keyLabel(pitch)} 미리 듣기"><span>${pitches[pitch]}</span><small>${pitchCodes[pitch]}</small></button>`);
+}
+
+function soundSetup() {
+  return `<div class="sound-options audition">
+    <div class="audition-heading"><h2>악기 연습실</h2><label>악기 <select data-setting="instrument">${Object.entries(instruments).map(([id, item]) =>
+      `<option value="${id}" ${state.settings.instrument === id ? 'selected' : ''}>${item.label}</option>`).join('')}</select></label></div>
+    <div class="audition-keys" style="--instrument:${instruments[state.settings.instrument].color}">${previewKeys()}</div>
+    <label class="instrument-volume">건반 음량 <input type="range" data-setting="instrumentVolume" min="0" max="100" value="${Math.round(state.settings.instrumentVolume * 100)}"><output>${Math.round(state.settings.instrumentVolume * 100)}%</output></label>
+    <label><input type="checkbox" data-setting="notes" ${state.settings.notes ? 'checked' : ''}> 게임 악기 음</label>
+    <label><input type="checkbox" data-setting="visual" ${options.visual ? 'checked' : ''}> 시각 보조 모드</label>
+    <p id="audio-status" role="status">건반을 자유롭게 눌러 보세요. 정식 게임의 기억·입력 단계에는 악기 음만 재생됩니다.</p>
+  </div>`;
+}
+
+async function preview(pitch) {
+  if (!state.settings.notes) {
+    text('#audio-status', '게임 악기 음을 켜면 미리 들을 수 있어요.');
+    return;
+  }
+  const id = ++previewRequest;
+  const instrument = state.settings.instrument;
+  if (!await audio.unlock() || route !== 'setup' || id !== previewRequest) return;
+  auditioning = true;
+  audio.music(undefined, { immediate: true });
+  try {
+    const bank = await audio.bank(instrument);
+    if (id !== previewRequest || route !== 'setup') return;
+    audio.sample(bank, Number(pitch), audio.context.currentTime, 650, true);
+    text('#audio-status', `${instruments[instrument].label} · ${keyLabel(pitch)}`);
+  } catch {
+    if (id === previewRequest) text('#audio-status', '음원을 불러오지 못했어요. 다시 눌러 주세요.');
+  }
+}
+
 function setup(game) {
+  launch++;
+  leavePreview();
   stopSession();
+  audio.focus(false, false);
   active = game;
   route = 'setup';
   shell('games');
   const silent = game.id === 'sound';
+  if (silent && audio.context && state.settings.notes) void audio.prepareInstrument(state.settings.instrument);
   const first = state.tutorials[game.id] !== true;
   const modes = Object.entries(difficulties).map(([key, info]) =>
     `<button class="secondary difficulty" type="button" data-difficulty="${key}" aria-pressed="${options.difficulty === key}">${info.name}</button>`).join('');
@@ -120,19 +191,17 @@ function setup(game) {
         <div class="tutorial-note">${portrait('murang')}<div><strong>무랑이의 플레이 가이드</strong><p>${game.guide}</p></div></div>
         <h2>난이도</h2><div class="difficulty-list" aria-label="난이도">${modes}</div>
         ${setupChoice(game)}
-        ${silent ? `<div class="sound-options">
-          <label><input type="checkbox" data-setting="notes" ${state.settings.notes ? 'checked' : ''}> 게임 음을 별도로 재생</label>
-          <label><input type="checkbox" data-setting="visual" ${options.visual ? 'checked' : ''}> 시각 보조 모드</label>
-          <p id="audio-status" role="status">일반 사운드를 꺼도 게임 음은 별도로 재생할 수 있어요. 모드별 최고 기록은 따로 저장돼요.</p></div>` : ''}
+        ${silent ? soundSetup() : ''}
         <div class="actions"><button class="primary" type="button" data-command="start">${icon('play', 18)} ${first ? '연습 건너뛰고 시작' : '게임 시작'}</button>
           <button class="secondary" type="button" data-command="practice">${first ? '연습 문제' : '튜토리얼 다시 보기'}</button></div>
       </div>
     </div></section>`;
+  syncMusic();
   resetScroll();
 }
 
 const phaseLabels = {
-  ready: '준비하세요!', memory: '기억하세요!', cover: '잠시 기다려 주세요!', input: '정답을 입력하세요!',
+  ready: '준비하세요!', start: '시작!', memory: '기억하세요!', cover: '잠시 기다려 주세요!', input: '정답을 입력하세요!',
   success: '정답!', fail: '아쉬워요!',
 };
 
@@ -199,8 +268,11 @@ function updateGame(repaint) {
   const run = session;
   const remaining = Math.max(0, run.limit - run.elapsed);
   text('#time-left', `${Math.ceil(remaining / 1000)}초`);
-  main.querySelector('#time-bar').style.width = `${100 * remaining / run.limit}%`;
+  const bar = main.querySelector('#time-bar');
+  bar.style.width = `${100 * remaining / run.limit}%`;
+  bar.parentElement.classList.toggle('urgent', run.phase === 'input' && remaining <= 3000);
   if (!repaint) return;
+  syncMusic();
 
   animatedValue('#level', `Lv.${run.level}`);
   animatedValue('#score', points(run.score));
@@ -239,10 +311,14 @@ function updateGame(repaint) {
       <button type="button" class="primary" data-command="resume">${icon('play', 17)} 이어서 플레이</button>
       <div class="pause-actions"><button type="button" class="secondary" data-command="restart">${icon('reset', 15)} 재시작</button>
       <button type="button" class="secondary" data-command="end">게임 종료</button></div></div>`;
-  } else if (run.phase === 'ready') {
-    content = `<div class="round-overlay countdown" aria-hidden="true">${portrait('school')}<strong>${Math.max(1, Math.ceil(remaining / 1000))}</strong></div>`;
+  } else if (run.phase === 'ready' || run.phase === 'start') {
+    const count = run.phase === 'start' ? 'START!' : Math.max(1, Math.ceil(remaining / 1000));
+    const subtitle = run.combo ? `다음 레벨 · Lv.${run.level}` : `레벨 ${run.level}`;
+    content = `<div class="round-overlay countdown ${run.phase === 'start' ? 'countdown-go' : ''}" aria-hidden="true">
+      ${portrait('school')}<span class="countdown-level">${subtitle}</span><strong>${count}</strong>
+      ${portrait('cheer', 'countdown-actor countdown-serang')}${portrait('heart', 'countdown-actor countdown-murang')}</div>`;
   } else if (special) {
-    content = `<div class="round-award" aria-hidden="true"><i>✦</i><i>✦</i><i>✦</i><strong>+${points(run.gain)}</strong></div>`;
+    content = `<div class="round-award" aria-hidden="true"><i>✦</i><i>✦</i><i>✦</i><strong>${run.perfect ? 'PERFECT · ' : ''}+${points(run.gain)}</strong></div>`;
   }
   if (content !== previousOverlay) {
     overlay.innerHTML = content;
@@ -251,33 +327,41 @@ function updateGame(repaint) {
   }
   board.dataset.phase = run.phase;
   board.classList.toggle('blocked', !canPlay);
-  board.inert = run.paused || run.phase === 'ready';
+  board.inert = run.paused || run.phase === 'ready' || run.phase === 'start';
   boardTemplate.innerHTML = active.view(run.round, run.phase, {
     cue: run.cue, pressed: run.pressed, visual: run.options.visual, symbols: state.settings.symbols,
   });
   boardTemplate.content.querySelectorAll('button').forEach((button) => { button.tabIndex = canPlay ? 0 : -1; });
   patch(board, boardTemplate.content);
-  if (run.phase === 'memory' && board.dataset.entered !== 'memory' && active.id === 'grid') audio.effect('tile');
-  board.dataset.entered = run.phase;
 }
 
-let launch = 0;
 async function start(practice) {
   if (active.id === 'sound' && !state.settings.notes && !options.visual) {
     text('#audio-status', '게임 음 또는 시각 보조를 켠 뒤 시작해 주세요.');
     return;
   }
   const attempt = ++launch;
-  const preferences = { ...state.settings };
+  const preferences = { ...state.settings, ...options };
   const game = active;
   const issue = route;
+  const sameLaunch = () => attempt === launch && active === game && route === issue;
   const ready = await audio.unlock();
-  if (attempt !== launch || active !== game || route !== issue) return;
-  if (game.id === 'sound' && !ready && !options.visual) {
-    if (route !== 'setup') setup(game);
-    text('#audio-status', '이 브라우저에서 오디오를 시작할 수 없습니다. 시각 보조를 켜 주세요.');
-    return;
+  if (!sameLaunch()) return;
+  let bank;
+  if (game.id === 'sound' && preferences.notes) {
+    text('#audio-status', '악기 음원을 준비하고 있어요…');
+    if (!ready || !await audio.prepareInstrument(preferences.instrument)) {
+      if (!sameLaunch()) return;
+      if (route !== 'setup') setup(game);
+      text('#audio-status', '음원을 준비할 수 없어요. 다시 시도하거나 게임 악기 음을 끄고 시각 보조를 켜 주세요.');
+      return;
+    }
+    bank = await audio.bank(preferences.instrument);
+    if (!sameLaunch() || state.settings.instrument !== preferences.instrument ||
+      state.settings.notes !== preferences.notes || options.visual !== preferences.visual ||
+      options.difficulty !== preferences.difficulty) return;
   }
+  leavePreview();
   stopSession();
   state.tutorials[game.id] = true;
   persist();
@@ -288,15 +372,15 @@ async function start(practice) {
   helpOpen = false;
   const mode = modeKey(options.difficulty, game.id, options.visual, preferences);
   priorBest = state.games[game.id]?.modes[mode]?.best;
-  session = new Session(game, { ...preferences, ...options, mode, practice }, audio, updateGame, (run) => {
+  session = new Session(game, { ...preferences, bank, mode, practice }, audio, updateGame, (run) => {
     session = undefined;
     high = !practice && record(state, run);
     lastRun = run;
     if (!practice) persist();
+    audio.focus(false, false);
     audio.effect(high ? 'high' : 'end');
     showResults(practice);
   });
-  audio.music(game.id !== 'sound');
   updateGame(true);
   resetScroll();
 }
@@ -324,14 +408,17 @@ function showResults(practice) {
       <a class="secondary" href="#games">다른 게임</a><a class="secondary" href="#home">홈</a><a class="secondary" href="#records">나의 기록</a></div>
     ${saved ? '' : '<p class="board-note">브라우저 저장소를 사용할 수 없어 기록이 이번 접속 중에만 유지됩니다.</p>'}
   </div></section>`;
+  syncMusic();
   resetScroll();
 }
 
 function command(name, trigger) {
   if (name === 'mute') {
     state.settings.sound = !state.settings.sound;
-    if (!state.settings.sound) audio.stop(false);
-    else audio.unlock().then(() => { if (session && !session.paused) audio.music(active.id !== 'sound'); });
+    if (!state.settings.sound) audio.stop({ notes: false });
+    else awaken();
+    audio.levels();
+    syncMusic();
     const toggle = header.querySelector('.sound-toggle');
     toggle.setAttribute('aria-pressed', String(!state.settings.sound));
     toggle.setAttribute('aria-label', state.settings.sound ? '일반 사운드 끄기' : '일반 사운드 켜기');
@@ -352,7 +439,12 @@ function command(name, trigger) {
     else session.togglePause(true);
   } else if (name === 'pause' || name === 'resume') {
     helpOpen = false;
-    session?.togglePause();
+    if (session?.paused) {
+      const paused = session;
+      void audio.unlock().then(() => {
+        if (session === paused && !document.hidden) paused.togglePause(false);
+      });
+    } else session?.togglePause(true);
     if (name === 'resume') main.querySelector('.pause-button')?.focus();
   } else if (name === 'end') {
     session?.end();
@@ -371,7 +463,11 @@ document.addEventListener('click', (event) => {
     main.focus();
     return;
   }
-  const { game, command: action, filter: nextFilter, difficulty, act } = trigger.dataset;
+  const { game, command: action, filter: nextFilter, difficulty, act, preview: pitch } = trigger.dataset;
+  if (pitch !== undefined) {
+    void preview(pitch);
+    return;
+  }
   if (act !== undefined) {
     session?.act(act);
     return;
@@ -380,11 +476,13 @@ document.addEventListener('click', (event) => {
     audio.effect('tap');
   }
   if (game) {
-    void audio.unlock().then(() => audio.effect('tap'));
+    audio.effect('select', .06);
     setup(games.find((entry) => entry.id === game));
   } else if (action) command(action, trigger);
   else if (difficulty) {
     options.difficulty = difficulty;
+    const keys = main.querySelector('.audition-keys');
+    if (keys) keys.innerHTML = previewKeys();
     main.querySelectorAll('[data-difficulty]').forEach((button) =>
       button.setAttribute('aria-pressed', String(button.dataset.difficulty === difficulty)));
   } else if (nextFilter) {
@@ -405,10 +503,18 @@ document.addEventListener('input', (event) => {
   const key = input.dataset.setting;
   if (!key) return;
   state.settings[key] = input.type === 'range' ? Number(input.value) / 100
-    : input.type === 'radio' ? input.value : input.checked;
+    : input.type === 'radio' || input.tagName === 'SELECT' ? input.value : input.checked;
   if (input.type === 'range') input.nextElementSibling.textContent = `${input.value}%`;
   if (key === 'visual') options.visual = input.checked;
   if (key === 'sound') shell(route);
+  if (key === 'instrument') {
+    leavePreview();
+    main.querySelector('.audition-keys').style.setProperty('--instrument', instruments[input.value].color);
+    text('#audio-status', `${instruments[input.value].label}의 건반을 눌러 보세요.`);
+    if (audio.context) void audio.prepareInstrument(input.value);
+  }
+  audio.levels();
+  syncMusic();
   updateAccessibility();
   persist();
 });
@@ -444,7 +550,15 @@ main.addEventListener('pointerup', (event) => {
   session?.act(direction);
 });
 main.addEventListener('pointercancel', () => { pointer = undefined; });
-document.addEventListener('visibilitychange', () => { if (document.hidden) session?.togglePause(true); });
+document.addEventListener('pointerdown', awaken, { passive: true });
+document.addEventListener('click', awaken);
+document.addEventListener('keydown', awaken);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    session?.togglePause(true);
+    audio.stop();
+  } else syncMusic();
+});
 window.addEventListener('hashchange', openRoute);
 updateAccessibility();
 openRoute();

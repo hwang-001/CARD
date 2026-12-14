@@ -1,10 +1,10 @@
-import { pick, range } from '../core/math.js?v=0.2';
-import { objectGraphic, objectName } from '../ui/graphics.js?v=0.2';
-import { button, grid, palette, verdict } from './shared.js?v=0.2';
+import { pick, range } from '../core/math.js?v=0.3';
+import { objectGraphic, objectName } from '../ui/graphics.js?v=0.3';
+import { button, grid, palette, verdict } from './shared.js?v=0.3';
 
-export function makeSequence(level, rng, sound = false) {
+function makeSequence(level, rng) {
   const count = level >= 10 ? 8 : level >= 5 ? 6 : 4;
-  const length = Math.min(22, (sound ? 2 : 3) + level - 1);
+  const length = Math.min(22, 3 + level - 1);
   const target = range(length).map(() => pick(range(count), rng));
   const beat = Math.max(285, 690 - level * 24);
   return { count, target, chosen: [], beat, memory: length * beat + 320, limit: 13000 + length * 1700 };

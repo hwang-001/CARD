@@ -122,16 +122,17 @@ def check_games(page):
         page.evaluate(
             """() => {
               window.plays = 0;
-              if (!window.OscillatorNode) return;
-              const original = OscillatorNode.prototype.start;
-              OscillatorNode.prototype.start = function (...args) {
-                window.plays++;
+              if (!window.AudioBufferSourceNode) return;
+              const original = AudioBufferSourceNode.prototype.start;
+              AudioBufferSourceNode.prototype.start = function (...args) {
+                if (!this.loop) window.plays++;
                 return original.apply(this, args);
               };
             }"""
         )
-        data = install_rng(page, game, 4, 137 + index)
+        data = install_rng(page, game, 4, 137 + index, {"difficulty": "hard"})
         page.locator('[data-command="start"]').tap()
+        page.locator("#phase-label").wait_for()
         advance(page, "기억하세요!")
         assert page.locator('#board').get_attribute('class') == 'board blocked'
         if game == "grid":
@@ -139,11 +140,12 @@ def check_games(page):
             page.clock.run_for(6000)
             assert page.locator("#phase-label").text_content() == "일시정지"
             page.locator('[data-command="resume"]').click()
+            page.get_by_text('이어서 플레이', exact=True).wait_for(state='hidden')
         advance(page, "정답을 입력하세요!")
         inspect_page(page)
         if game == "sound":
             assert page.evaluate("window.plays") >= len(data["target"])
-        next_round = install_rng(page, game, 5, 1500 + index)
+        next_round = install_rng(page, game, 5, 1500 + index, {"difficulty": "hard"})
         solve(page, game, data)
         assert page.locator("#phase-label").text_content() == "정답!", game
         assert page.locator("#combo").text_content() == "1×"
@@ -159,7 +161,7 @@ def check_games(page):
         assert page.locator(".result-metrics").is_visible()
         assert page.locator(".high-score").is_visible()
         if game == "sound":
-            assert page.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).games.sound.modes['hard:visual'].best") > 0
+            assert page.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).games.sound.modes['hard:visual:v3'].best") > 0
         print(f"{game}: success, failure, level, health, score and result", flush=True)
 
 
@@ -232,7 +234,7 @@ def check_v02(page):
         KEY,
     )
     page.reload(wait_until="networkidle")
-    assert page.locator(".hero-build").text_content() == "v0.2"
+    assert page.locator(".hero-build").text_content() == "v0.3"
     page.locator(".hero-actor.actor-serang").tap()
     assert page.locator('.brand img').get_attribute("src").endswith("school-crest.webp")
     assert page.locator('[data-theme="color"] .mini-record').text_content().strip() == "980점 · Lv.9"
@@ -284,6 +286,95 @@ def check_v02(page):
     print("v0.1 data migration, pattern scores, mascot grid, maze choice, help and restart", flush=True)
 
 
+def check_audio(browser):
+    page = browser.new_page(viewport={"width": 390, "height": 800}, has_touch=True, is_mobile=True)
+    page.add_init_script("""(() => {
+      window.tracks = [];
+      window.samples = [];
+      window.effects = 0;
+      const start = AudioBufferSourceNode.prototype.start;
+      const stop = AudioBufferSourceNode.prototype.stop;
+      AudioBufferSourceNode.prototype.start = function (time, offset) {
+        if (this.loop) {
+          this.recorded = {start: time, length: this.buffer.duration};
+          window.tracks.push(this.recorded);
+        } else if (this.buffer.duration > 7.85) window.samples.push({offset, time});
+        return start.apply(this, arguments);
+      };
+      AudioBufferSourceNode.prototype.stop = function (time) {
+        if (this.recorded) this.recorded.end = time;
+        return stop.apply(this, arguments);
+      };
+      const oscillator = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function () {
+        window.effects++;
+        return oscillator.apply(this, arguments);
+      };
+    })()""")
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    page.goto(BASE, wait_until="networkidle")
+    assert not any("/assets/audio/" in url for url in requests)
+    page.locator(".hero-actor.actor-serang").tap()
+    page.wait_for_function("window.tracks.length === 1")
+    page.locator(".hero-button").tap()
+    page.wait_for_function("window.tracks.length === 2")
+    assert page.evaluate("tracks[1].start >= tracks[0].end")
+
+    tempos = {"grid": 98, "sequence": 131, "cards": 111, "number": 84, "maze": 109, "objects": 101, "color": 120}
+    for game in GAMES[:-1]:
+        page.locator(f'[data-game="{game}"]').tap()
+        page.locator('[data-command="start"]').tap()
+        page.wait_for_function("(duration) => Math.abs(tracks.at(-1)?.length - duration) < 0.06", arg=1920 / tempos[game])
+        page.locator('.play-heading a[href="#home"]').tap()
+        page.wait_for_function("Math.abs(tracks.at(-1)?.length - 1920 / 106) < 0.06")
+
+    page.locator('[data-game="sound"]').tap()
+    page.wait_for_function("Math.abs(tracks.at(-1)?.length - 1920 / 88) < 0.06")
+    page.locator('[data-difficulty="easy"]').tap()
+    assert page.locator("[data-preview]").count() == 4
+    for index, instrument in enumerate(("piano", "xylophone", "marimba", "guitar", "music-box", "bells")):
+        page.locator('select[data-setting="instrument"]').select_option(instrument)
+        page.locator('[data-preview="7"]').tap()
+        page.wait_for_function("(count) => samples.length === count", arg=index + 1)
+        assert page.evaluate("samples.at(-1).offset") == 7
+        assert any(f"/instruments/{instrument}.mp3" in url for url in requests)
+
+    page.clock.install()
+    data = install_rng(page, "sound", 1, 1401, {"difficulty": "easy", "instrument": "bells"})
+    page.locator('[data-command="start"]').tap()
+    page.locator("#phase-label").wait_for()
+    countdown = page.locator(".countdown strong")
+    assert countdown.text_content() == "3"
+    assert page.locator(".countdown .school").bounding_box()["width"] >= 120
+    for label in ("2", "1", "START!"):
+        for _ in range(13):
+            if countdown.text_content() == label:
+                break
+            page.clock.run_for(100)
+        assert countdown.text_content() == label
+    advance(page, "기억하세요!")
+    assert page.locator(".piano-key.lit").count() == 0
+    effect_count = page.evaluate("effects")
+    count_at_memory = page.evaluate("tracks.length")
+    scheduled = page.evaluate("samples.slice(-2)")
+    assert [item["offset"] for item in scheduled] == [data["keys"][index] for index in data["target"]]
+    assert abs(scheduled[1]["time"] - scheduled[0]["time"] - 0.95) < .01
+    advance(page, "정답을 입력하세요!")
+    assert page.evaluate("effects") == effect_count
+    assert page.evaluate("tracks.length") == count_at_memory
+    action(page, data["target"][0], touch=True)
+    assert page.evaluate("effects") == effect_count
+    assert page.evaluate("samples.length") == 9
+    action(page, data["target"][1], touch=True)
+    assert page.locator("#phase-label").text_content() == "정답!"
+    expected = {"home", "games", *GAMES}
+    assert all(any(f"/music/{track}.mp3" in url for url in requests) for track in expected)
+    assert page.evaluate("tracks.slice(1).every((row, index) => row.start >= tracks[index].end)")
+    page.close()
+    print("distinct BGM, fade serialization, all six sampled instruments, isolated notes, and countdown", flush=True)
+
+
 def check_layout(browser):
     page = browser.new_page()
     for width, height in [(320, 640), (360, 780), (390, 844), (430, 932), (844, 390), (768, 1024), (1440, 1000)]:
@@ -313,6 +404,7 @@ with sync_playwright() as playwright:
     check_v02(page)
     assert not issues, issues
     check_layout(browser)
+    check_audio(browser)
     corrupt = browser.new_page()
     corrupt.add_init_script(f"localStorage.setItem('{KEY}', '{{')")
     corrupt.goto(BASE, wait_until="load")

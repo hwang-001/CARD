@@ -1,6 +1,6 @@
-import { range, shuffled } from '../core/math.js?v=0.2';
-import { mascotName, portrait } from '../ui/mascots.js?v=0.2';
-import { button, canReveal, grid, verdict } from './shared.js?v=0.2';
+import { range, shuffled } from '../core/math.js?v=0.3';
+import { mascotName, portrait } from '../ui/mascots.js?v=0.3';
+import { button, canReveal, grid, verdict } from './shared.js?v=0.3';
 
 export const directions = {
   up: [0, -1, '↑', '위'], left: [-1, 0, '←', '왼쪽'],
@@ -75,9 +75,9 @@ export default {
   act(round, action) {
     const next = adjacent(round.position, action, round.size);
     round.facing = action;
-    if (next !== round.trail[round.step + 1]) return verdict(false, this.accuracy(round));
+    if (next !== round.trail[round.step + 1]) return { ...verdict(false, this.accuracy(round)), sound: 'path' };
     round.step++;
     round.position = next;
-    return round.step === round.trail.length - 1 ? verdict(true) : { sound: 'tile' };
+    return round.step === round.trail.length - 1 ? verdict(true) : { sound: 'step' };
   },
 };

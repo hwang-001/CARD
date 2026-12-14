@@ -1,0 +1,90 @@
+/* v0.3 audio interfaces and round transitions */
+.hero { background: radial-gradient(ellipse at 78% 20%, #1f4a40, #112d2d 65%); }
+.hero-art::before {
+  content: ""; position: absolute; inset: 14% 5%; border-radius: 26px; opacity: .34; pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent 0 28px, #9cd8c529 28px 29px);
+}
+.game-card[data-theme="sound"] .card-art::before { opacity: .55; }
+.game-card[data-theme="cards"] .card-type, .game-card[data-theme="sound"] .card-type { border-color: var(--accent); }
+.play-panel { box-shadow: inset 0 1px 0 #ffffff12; }
+.time-track { overflow: hidden; height: 6px; }
+.time-track i { transition: width .065s linear, background-color .18s; }
+.time-track.urgent i { background: #ff987f; }
+.play-panel[data-phase="ready"] .board, .play-panel[data-phase="start"] .board { min-height: 345px; visibility: hidden; }
+.round-overlay.countdown {
+  isolation: isolate; grid-template-rows: auto auto auto; gap: 8px; padding: 14px;
+  background: radial-gradient(ellipse at 50% 48%, var(--surface), #11202a 88%);
+  border: 1px solid var(--line);
+}
+.countdown::before {
+  content: ""; position: absolute; inset: 9% 18%; z-index: -1; border-radius: 50%;
+  border: 1px solid var(--line); box-shadow: 0 0 0 12px #ffffff06, 0 0 0 27px #ffffff04;
+}
+.round-overlay.countdown .portrait.school {
+  width: clamp(180px, 25vh, 230px); height: auto; aspect-ratio: 1;
+}
+.countdown .school img { box-shadow: 0 6px 26px #0004; }
+.countdown-level { color: #d5dfdf; font-size: 13px; font-weight: 850; letter-spacing: .035em; }
+.round-overlay.countdown strong {
+  min-height: 63px; display: grid; place-items: center;
+  color: #fff5dd; font-size: clamp(47px, 8vw, 75px); letter-spacing: .023em;
+  animation: beat-in .4s cubic-bezier(.22,.68,.36,1.3) both;
+}
+.round-overlay.countdown-go strong { font-size: clamp(29px, 6vw, 48px); color: var(--accent); }
+@keyframes beat-in { from { opacity: .5; transform: scale(.72); } to { opacity: 1; transform: scale(1); } }
+.round-overlay.countdown .countdown-actor {
+  position: absolute; width: clamp(43px, 15%, 103px); height: auto; aspect-ratio: .78;
+  bottom: 7%; pointer-events: none; animation: hover 2s ease-in-out infinite;
+}
+.countdown-serang { left: 7%; }
+.countdown-murang { right: 7%; animation-delay: .24s !important; }
+.round-award strong { padding: 5px 10px; }
+.card-counters { display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: 5px; margin: 10px auto 0; max-width: 460px; }
+.card-counters > div { min-width: 0; padding: 7px 4px; text-align: center; border-radius: 8px; background: #1d2934; border: 1px solid #ffffff18; }
+.card-counters span, .card-counters strong { display: block; }
+.card-counters span { color: #c5ccd9; font-size: 10px; }
+.card-counters strong { color: #f0f3f7; margin-top: 2px; font-size: 14px; }
+.card-counters .perfect-live { background: #4a392e; border-color: #ffcf855e; }
+.card-counters .perfect-live strong { color: #ffd596; }
+.audition { padding: 12px; background: #192d36; border-color: #4f7777; }
+.audition-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.audition-heading h2 { margin: 0; }
+.audition select { min-height: 36px; padding: 3px 8px; color: #edf6f3; background: #233c47; border: 1px solid #638587; border-radius: 8px; max-width: 100%; }
+.audition-keys { margin: 4px 0; }
+.audition .instrument-volume { display: flex; min-height: 36px; font-size: 13px; color: #d5e4e3; flex-wrap: wrap; }
+.audition .instrument-volume input { flex: 1; min-width: 65px; }
+.audition output { font-variant-numeric: tabular-nums; }
+.piano-key { font-size: clamp(10px, 2.6vw, 16px); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; touch-action: manipulation; }
+.piano-key span { line-height: 1.05; }
+.piano-key small { font-size: 9px; color: #405b65; margin-top: 3px; font-weight: 750; }
+.piano-key.lit { background: var(--instrument, #a9e6ce); color: #112428; border-color: #6a9c91; }
+.piano-key.miss { background: #ffada9; color: #3e2023; border-color: #bc7178; }
+.audition .piano-key { min-height: clamp(60px, 17vw, 87px); }
+.audition .piano-key:active { background: var(--instrument); }
+.synth { border-color: color-mix(in srgb, var(--instrument) 35%, #405f62); }
+.synth-display { border-color: color-mix(in srgb, var(--instrument) 48%, #425b66); }
+.synth-display strong { color: var(--instrument); }
+.instrument-xylophone .piano-key:not(.lit):not(.miss), .instrument-marimba .piano-key:not(.lit):not(.miss) { background: #f2dfc9; border-color: #a48666; }
+.instrument-guitar { background: #382f31; }
+.instrument-guitar .piano-key:not(.lit):not(.miss) { background: #ffead3; border-color: #956b54; }
+.instrument-music-box { background: #30293d; }
+.instrument-bells { background: #21394d; }
+.sound-mixer { grid-column: span 1; background: #172a31; border-color: #4b6b6a; }
+.sound-mixer h2 svg { color: #9fe5d0; }
+.sound-mixer .range-row input { accent-color: #9ee1c9; }
+@media (max-width: 620px) {
+  .play-panel[data-phase="ready"] .board, .play-panel[data-phase="start"] .board { min-height: 274px; }
+  .round-overlay.countdown .portrait.school { width: clamp(120px, 22vh, 158px); }
+  .round-overlay.countdown strong { min-height: 51px; }
+  .round-overlay.countdown .countdown-actor { bottom: 10%; }
+  .countdown-serang { left: 5%; }
+  .countdown-murang { right: 5%; }
+}
+@media (max-width: 400px) {
+  .audition { padding: 8px; }
+  .audition-heading label { font-size: 12px; }
+  .audition-keys .piano, .synth .piano { gap: 2px; }
+  .piano-key, .piano-key small { font-size: 8px; }
+  .piano[data-key-count="8"] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .piano[data-key-count="8"] .piano-key { min-height: 59px; font-size: 12px; }
+}

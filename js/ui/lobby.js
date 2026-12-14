@@ -1,7 +1,7 @@
-import { difficulties } from '../core/math.js?v=0.2';
-import { icon } from './graphics.js?v=0.2';
-import { portrait } from './mascots.js?v=0.2';
-import { thumbnail } from './thumbnails.js?v=0.2';
+import { difficulties } from '../core/math.js?v=0.3';
+import { icon } from './graphics.js?v=0.3';
+import { portrait } from './mascots.js?v=0.3';
+import { thumbnail } from './thumbnails.js?v=0.3';
 
 export const navigation = [
   ['home', '홈', 'home'], ['games', '게임 선택', 'games'], ['records', '나의 기록', 'trophy'],
@@ -27,9 +27,9 @@ export function hero(games, state) {
   const total = Object.values(state.games).reduce((sum, entry) => sum + entry.plays, 0);
   return `<section class="hero" aria-labelledby="hero-title">
     <div class="hero-text">
-      <div class="lab-label">${icon('spark', 15)} HANSE MEMORY ARCADE <span class="hero-build">v0.2</span></div>
+      <div class="lab-label">${icon('spark', 15)} HANSE MEMORY ARCADE <span class="hero-build">v0.3</span></div>
       <h1 id="hero-title">한세고<br><span>두뇌 게임!</span></h1>
-      <p>세랑이와 무랑이가 기다리고 있어요.<br>8가지 미니게임에 도전해 보세요!</p>
+      <p>세랑이와 무랑이가 기다리고 있어요.<br>8가지 미니게임을 각기 다른 음악과 즐겨 보세요!</p>
       <a class="primary hero-button" href="#games">${icon('play', 19)} 게임 시작하기 ${icon('arrow', 18)}</a>
     </div>
     <div class="hero-art">
@@ -85,12 +85,15 @@ export function records(games, state, showStats) {
     const rate = record?.plays ? record.accuracy / record.plays : 0;
     const modes = Object.entries(difficulties).flatMap(([key, difficulty]) => {
       const variants = {
-        sound: [[':audio', ' · 청각'], [':visual', ' · 시각 보조']],
+        sound: [[':audio:v3', ' · 청각'], [':visual:v3', ' · 시각 보조'],
+          [':audio', ' · 청각 (이전 규칙)'], [':visual', ' · 시각 보조 (이전 규칙)']],
+        cards: [[':v3', ''], ['', ' · 이전 규칙']],
         grid: [['', ' · 클래식'], [':mix', ' · 마스코트 혼합']],
         color: [['', ' · 색상'], [':pattern', ' · 캐릭터 패턴']],
       }[game.id] ?? [['', '']];
       return variants.map(([suffix, label]) => {
         const mode = record?.modes[key + suffix];
+        if (label.includes('이전 규칙') && !mode) return '';
         return `<li><span>${difficulty.name}${label}</span><strong>${mode ? `${points(mode.best)}점 · Lv.${mode.level}` : '—'}</strong></li>`;
       });
     }).join('');
@@ -117,9 +120,10 @@ export function settingControls(settings) {
   const toggle = (key, title, desc) => `<label class="setting-row"><span><b>${title}</b><small>${desc}</small></span><input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
   const slider = (key, title) => `<label class="setting-row range-row"><span><b>${title}</b></span><input type="range" data-setting="${key}" min="0" max="100" value="${Math.round(settings[key] * 100)}"><output>${Math.round(settings[key] * 100)}%</output></label>`;
   return `<section class="inner-page preferences-page"><div class="page-banner">${portrait('murang')}<div><h1>설정</h1><p class="page-intro">사운드와 표시 방식을 조절할 수 있어요.</p></div></div><div class="settings-grid">
-    <section class="panel setting-panel"><h2>${icon('volume')} 사운드</h2>
+    <section class="panel setting-panel sound-mixer"><h2>${icon('volume')} 사운드 믹서</h2>
       ${toggle('sound', '일반 사운드', '배경 음악과 게임 효과음')}${slider('music', '배경 음악 음량')}${slider('effects', '효과음 음량')}
-      ${toggle('notes', '사운드 메모리 게임 음', '일반 사운드 설정과 별도로 적용됩니다.')}</section>
+      ${toggle('notes', '사운드 메모리 게임 음', '일반 사운드 설정과 별도로 적용됩니다.')}
+      ${slider('instrumentVolume', '건반 음량')}</section>
     <section class="panel setting-panel"><h2>${icon('settings')} 접근성</h2>
       ${toggle('symbols', '색상 기호 표시', '컬러 코드의 색마다 다른 모양을 표시합니다.')}
       ${toggle('visual', '사운드 메모리 시각 보조', '음이 재생될 때 대응하는 건반을 표시합니다.')}

@@ -1,8 +1,11 @@
+import { instruments } from './audio-profile.js?v=0.3';
+
 export const KEY = 'hanse-memory-arcade';
-export const defaults = { sound: true, effects: 0.65, music: 0.24, notes: true,
+export const defaults = { sound: true, effects: 0.65, music: 0.24, notes: true, instrumentVolume: 0.7, instrument: 'piano',
   reduced: false, shake: true, symbols: true, visual: false, mazeActor: 'serang', gridMode: 'classic', colorMode: 'color' };
 
 export const selections = {
+  instrument: instruments,
   mazeActor: { serang: '세랑이', murang: '무랑이' },
   gridMode: { classic: '클래식', mix: '마스코트 혼합' },
   colorMode: { color: '색상', pattern: '캐릭터 패턴' },
@@ -31,10 +34,10 @@ export function load(storage) {
       for (const key of ['best', 'level', 'plays', 'time', 'accuracy', 'combo']) entry[key] = number(game[key]);
       if (isObject(game.modes)) {
         for (const [mode, stats] of Object.entries(game.modes)) {
-          const [difficulty, variant] = mode.split(':');
-          const variants = { sound: ['visual', 'audio'], grid: ['mix'], color: ['pattern'] };
+          const [difficulty, ...rest] = mode.split(':');
+          const variants = { sound: ['visual', 'audio', 'visual:v3', 'audio:v3'], cards: ['v3'], grid: ['mix'], color: ['pattern'] };
           const validMode = /^(easy|normal|hard|endless)$/.test(difficulty)
-            && (!mode.includes(':') || (mode === `${difficulty}:${variant}` && variants[id]?.includes(variant)));
+            && (!rest.length || variants[id]?.includes(rest.join(':')));
           if (isObject(stats) && validMode) {
             entry.modes[mode] = { best: number(stats.best), level: number(stats.level) };
           }
@@ -70,7 +73,8 @@ export function resetRecords(state) {
 }
 
 export function modeKey(difficulty, id, visual, options = {}) {
-  if (id === 'sound') return `${difficulty}:${visual ? 'visual' : 'audio'}`;
+  if (id === 'sound') return `${difficulty}:${visual ? 'visual' : 'audio'}:v3`;
+  if (id === 'cards') return `${difficulty}:v3`;
   if (id === 'grid' && options.gridMode === 'mix') return `${difficulty}:mix`;
   if (id === 'color' && options.colorMode === 'pattern') return `${difficulty}:pattern`;
   return difficulty;

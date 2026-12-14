@@ -1,6 +1,6 @@
-import { pick, range } from '../core/math.js?v=0.2';
-import { mascotName, patterns, portrait } from '../ui/mascots.js?v=0.2';
-import { button, canReveal, grid, verdict } from './shared.js?v=0.2';
+import { pick, range } from '../core/math.js?v=0.3';
+import { mascotName, patterns, portrait } from '../ui/mascots.js?v=0.3';
+import { button, canReveal, grid, verdict } from './shared.js?v=0.3';
 
 const palette = [
   ['#f3934f', '오렌지', '✦'], ['#fff0d6', '아이보리', '●'], ['#246b53', '딥 그린', '■'],
@@ -44,6 +44,6 @@ export default {
     const index = Number(raw);
     if (kind === 'paint') round.paint = index;
     if (kind === 'cell') round.chosen[index] = round.paint;
-    return { sound: 'tile' };
+    return { sound: kind === 'paint' ? 'color' : 'paint' };
   },
 };

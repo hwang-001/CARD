@@ -14,3 +14,10 @@
 - `js/ui/graphics.js` 및 `js/ui/thumbnails.js`는 게임을 위해 만든 SVG 아이콘과 그래픽을 포함합니다.
 - `js/core/audio.js`는 Web Audio API로 효과음, 건반 음, 배경 음악을 생성합니다.
 - 글꼴은 운영체제와 기기에서 제공하는 글꼴을 사용합니다.
+
+## v0.3 오디오
+
+- 악기 샘플 제공자는 FluidR3 GM SoundFont의 Frank Wen과 기여자입니다. Benjamin Gleitzman과 기여자가 MIDI.js용으로 렌더링한 MP3의 고정 리비전을 사용했습니다. 배포처가 명시한 라이선스는 [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/)입니다. [샘플 원본과 출처](https://github.com/gleitz/midi-js-soundfonts/tree/044fab8e1456bfafc5776e86dfd6bb8697149aef)
+- `assets/audio/instruments/`의 피아노, 실로폰, 마림바, 나일론 어쿠스틱 기타, 오르골, 글로켄슈필은 각 음의 앞뒤와 음량을 정리해 악기별 MP3로 묶었습니다.
+- `assets/audio/music/`의 12개 트랙은 FluidR3 음과 자체 타악기를 사용해 이 버전용으로 작곡·편곡한 반복 트랙입니다. `scripts/render_audio.py`에 편곡과 샘플 처리 방법이 포함되어 있습니다.
+- 메뉴, 단계 전환, 입력 및 판정 효과음은 `js/core/audio.js`의 Web Audio 합성으로 제작했습니다. 게임 실행 중 모든 음원은 현재 배포의 상대 경로에서 가져옵니다. [배포용 크레딧](./assets/audio/NOTICE.txt)

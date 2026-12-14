@@ -1,6 +1,6 @@
-import { range } from '../core/math.js?v=0.2';
-import { objectGraphic } from '../ui/graphics.js?v=0.2';
-import { button, canReveal, grid, verdict } from './shared.js?v=0.2';
+import { range } from '../core/math.js?v=0.3';
+import { objectGraphic } from '../ui/graphics.js?v=0.3';
+import { button, canReveal, grid, verdict } from './shared.js?v=0.3';
 
 export default {
   id: 'number', name: '넘버 메모리', en: 'NUMBER MEMORY', type: '숫자 기억', group: 'memory', color: '#ffbe70',
@@ -25,10 +25,10 @@ export default {
   },
   accuracy: (round) => [...round.target].filter((digit, index) => digit === round.value[index]).length / round.target.length,
   act(round, action) {
-    if (action === 'submit') return verdict(round.value === round.target, this.accuracy(round));
+    if (action === 'submit') return { ...verdict(round.value === round.target, this.accuracy(round)), sound: 'submit' };
     if (action === 'clear') round.value = '';
     else if (action === 'delete') round.value = round.value.slice(0, -1);
     else if (round.value.length < round.target.length) round.value += action;
-    return { sound: 'tile' };
+    return { sound: 'keypad' };
   },
 };

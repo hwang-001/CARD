@@ -1,0 +1,19 @@
+Hanse Memory Arcade v0.3 — audio credits
+
+The sampled instrument banks and music arrangements use Frank Wen and
+contributors' FluidR3 GM SoundFont, as rendered for MIDI.js Soundfonts
+by Benjamin Gleitzman and contributors.
+
+Pinned source:
+https://github.com/gleitz/midi-js-soundfonts/tree/044fab8e1456bfafc5776e86dfd6bb8697149aef/FluidR3_GM
+The upstream collection identifies the instrument samples as Creative
+Commons Attribution 3.0 US:
+https://creativecommons.org/licenses/by/3.0/us/
+
+Modifications: decoded, trimmed, volume-matched and re-encoded samples
+in six chromatic banks. The background tracks are original arrangements
+for this release using excerpts of these samples, with original percussion.
+The sound effects are generated in the browser.
+
+Reproduction script:
+https://github.com/hwang-001/CARD/blob/main/scripts/render_audio.py

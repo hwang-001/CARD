@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { games } from '../js/games/index.js';
 import { adjacent, directions } from '../js/games/maze.js';
 import { Session } from '../js/core/session.js';
-import { KEY, load, record, save } from '../js/core/storage.js';
+import { KEY, load, modeKey, record, save } from '../js/core/storage.js';
 
 function seeded(seed) {
   return () => {
@@ -99,6 +99,10 @@ test('clock excludes paused and memory time, and duplicate failure cannot cost t
     run.act('submit');
     assert.equal(run.hearts, 3);
     advance(run.limit);
+    assert.equal(run.phase, 'start');
+    run.act('submit');
+    assert.equal(run.hearts, 3);
+    advance(run.limit);
     run.togglePause(true);
     advance(5000);
     assert.equal(run.phase, 'memory');
@@ -112,6 +116,7 @@ test('clock excludes paused and memory time, and duplicate failure cannot cost t
     assert.equal(run.combo, 1);
     advance(run.limit);
     assert.equal(run.level, 5);
+    advance(run.limit);
     advance(run.limit);
     advance(run.limit);
     run.act('submit');
@@ -188,4 +193,79 @@ test('audio-only memory has identical visuals for different notes', () => {
   const view = (cue, visual) => sound.view(round, 'memory', { cue, visual, pressed: -1 });
   assert.equal(view(1, false), view(2, false));
   assert.notEqual(view(1, true), view(2, true));
+});
+
+test('card time, attempt limits, lock, and perfect bonus reward first-pass recall', () => {
+  const card = get('cards');
+  const limits = [10000, 18000, 23000, 28000, 49000];
+  for (const [index, level] of [1, 4, 7, 10, 13].entries()) {
+    const round = card.create(level, seeded(42));
+    const pairs = round.deck.length / 2;
+    assert.equal(round.limit, limits[index]);
+    assert.equal(round.allowance, pairs + 2);
+    assert.equal(card.create(level, seeded(42), { difficulty: 'easy' }).allowance, pairs + 4);
+    assert.equal(card.create(level, seeded(42), { difficulty: 'hard' }).allowance, pairs + 1);
+  }
+  const matchAll = (round) => {
+    let result;
+    for (const face of new Set(round.deck)) {
+      round.deck.forEach((value, index) => {
+        if (value === face) result = card.act(round, String(index));
+      });
+    }
+    return result;
+  };
+  const perfect = matchAll(card.create(1, seeded(42)));
+  assert.equal(perfect.perfect, true);
+  const imperfection = card.create(1, seeded(42));
+  const wrong = imperfection.deck.findIndex((face) => face !== imperfection.deck[0]);
+  card.act(imperfection, '0');
+  assert.equal(card.act(imperfection, '0'), undefined);
+  assert.equal(card.act(imperfection, String(wrong)).clearAfter, 425);
+  assert.equal(card.act(imperfection, '2'), undefined);
+  assert.equal(imperfection.moves, 1);
+  imperfection.open = [];
+  const better = matchAll(imperfection);
+  assert.equal(better.perfect, false);
+  assert.ok(better.bonus < perfect.bonus && better.accuracy < perfect.accuracy);
+  assert.equal(imperfection.errors, 1);
+
+  const hard = card.create(4, seeded(42), { difficulty: 'hard' });
+  const other = hard.deck.findIndex((face) => face !== hard.deck[0]);
+  for (let attempt = 0; attempt < hard.allowance; attempt++) {
+    card.act(hard, '0');
+    const result = card.act(hard, String(other));
+    assert.equal(result.result, attempt === hard.allowance - 1 ? 'fail' : undefined);
+    hard.open = [];
+  }
+});
+
+test('instrument difficulty has fixed pitches, safe timing bounds and wider easy intervals', () => {
+  const sound = get('sound');
+  const easy = sound.create(1, seeded(42), { difficulty: 'easy' });
+  assert.deepEqual(easy.keys, [0, 2, 4, 7]);
+  assert.equal(easy.tone, 650);
+  assert.equal(easy.beat, 950);
+  const semitones = [0, 2, 4, 5, 7, 9, 11, 12];
+  for (let level = 1; level < 35; level++) {
+    const round = sound.create(level, seeded(level), { difficulty: 'easy' });
+    assert.ok(round.beat - round.tone >= 155 && round.tone >= 310);
+    const line = round.target.map((index) => semitones[round.keys[index]]);
+    assert.ok(line.slice(1).every((value, index) => Math.abs(value - line[index]) >= 4));
+  }
+  assert.deepEqual(sound.create(4, seeded(42), { difficulty: 'hard' }).keys, [0, 1, 2, 3, 4, 5, 6, 7]);
+});
+
+test('rebalanced ranked modes never replace earlier rulesets', () => {
+  const adapter = { getItem: () => JSON.stringify({
+    version: 1, settings: { instrument: 'guitar', instrumentVolume: .35 },
+    games: { cards: { modes: { normal: { best: 900, level: 3 }, 'normal:v3': { best: 272, level: 2 } } },
+      sound: { modes: { 'normal:audio': { best: 310, level: 2 }, 'normal:audio:v3': { best: 624, level: 4 } } } },
+  }) };
+  const state = load(adapter);
+  assert.equal(state.settings.instrument, 'guitar');
+  assert.equal(state.games.cards.modes.normal.best, 900);
+  assert.equal(state.games.cards.modes[modeKey('normal', 'cards')].best, 272);
+  assert.equal(state.games.sound.modes['normal:audio'].best, 310);
+  assert.equal(state.games.sound.modes[modeKey('normal', 'sound', false)].best, 624);
 });
